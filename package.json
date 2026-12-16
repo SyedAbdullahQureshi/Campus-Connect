@@ -1,0 +1,14 @@
+{
+  "name": "campus-connect",
+  "version": "1.0.0",
+  "description": "CAMPUS CONNECT — a complete full-stack university platform (Express + MySQL + Socket.IO + vanilla JS frontend)",
+  "private": true,
+  "scripts": {
+    "install:backend": "cd backend && npm install",
+    "start": "cd backend && npm start",
+    "dev": "cd backend && npm run dev",
+    "db:init": "cd backend && npm run db:init",
+    "db:seed": "cd backend && npm run db:seed",
+    "test": "cd backend && npm test"
+  }
+}
