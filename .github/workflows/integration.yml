@@ -1,0 +1,35 @@
+name: Campus API
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ephemeral-ci-only
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci --prefix backend --ignore-scripts
+      - name: Read the public key from the isolated service
+        run: docker exec ${{ job.services.mysql.id }} cat /var/lib/mysql/public_key.pem > "$RUNNER_TEMP/mysql.pem"
+      - run: npm test
+        env:
+          REQUIRE_MYSQL: '1'
+          DB_HOST: 127.0.0.1
+          DB_PORT: ${{ job.services.mysql.ports[3306] }}
+          DB_PASSWORD: ephemeral-ci-only
+          DB_PUBLIC_KEY: ${{ runner.temp }}/mysql.pem
