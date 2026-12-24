@@ -14,7 +14,7 @@
         Campus Connect
       </div>
       <h1>Join the campus.</h1>
-      <p>Create your student or faculty account and get access to the full platform.</p>
+      <p>Create a student account. Faculty can request access from a campus administrator.</p>
     </div>
     <div class="auth-card">
       <div class="card">
@@ -26,7 +26,7 @@
             <label for="role">I am a...</label>
             <select class="select" id="role" name="role">
               <option value="student">Student</option>
-              <option value="faculty">Faculty Member</option>
+
             </select>
           </div>
           <div class="field">
@@ -64,15 +64,7 @@
         <div class="field"><label for="enrollment_year">Enrollment Year</label><input class="input" id="enrollment_year" type="number" placeholder="2024" /></div>
       </div>
       <div class="field"><label for="major">Major</label><input class="input" id="major" placeholder="e.g. Software Engineering" /></div>`;
-    const facultyFields = `
-      <div class="field"><label for="faculty_id">Faculty ID</label><input class="input" id="faculty_id" placeholder="Auto-generated if blank" /></div>
-      <div class="field"><label for="designation">Designation</label><input class="input" id="designation" placeholder="e.g. Associate Professor" /></div>`;
-
-    function renderRoleFields(role) {
-      profileFields.innerHTML = role === 'faculty' ? facultyFields : studentFields;
-    }
-    document.getElementById('role').addEventListener('change', (e) => renderRoleFields(e.target.value));
-    renderRoleFields('student');
+    profileFields.innerHTML = studentFields;
 
     document.getElementById('registerForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -90,9 +82,6 @@
         body.student_id = document.getElementById('student_id').value.trim();
         body.enrollment_year = document.getElementById('enrollment_year').value;
         body.major = document.getElementById('major').value.trim();
-      } else {
-        body.faculty_id = document.getElementById('faculty_id').value.trim();
-        body.designation = document.getElementById('designation').value.trim();
       }
       try {
         const data = await CC.api('/auth/register', { method: 'POST', body });

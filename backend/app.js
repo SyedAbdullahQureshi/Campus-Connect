@@ -27,7 +27,7 @@ export function createApp() {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  app.use(cors({ origin: origins.length ? origins : true, credentials: true }));
+  app.use(cors({ origin: origins.length ? origins : false, credentials: true }));
 
   // Session + CSRF cookie (double-submit pattern).
   app.use(sessionMiddleware);

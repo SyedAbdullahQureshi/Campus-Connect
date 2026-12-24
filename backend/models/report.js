@@ -1,7 +1,7 @@
 import { query, queryOne, execute } from '../config/db.js';
 
 export const Report = {
-  async create({ report_type, post_id, comment_id, reported_user_id, reporter_id, reason }) {
+  async create({ report_type, post_id = null, comment_id = null, reported_user_id = null, reporter_id, reason }) {
     const res = await execute(
       `INSERT INTO reports
          (report_type, post_id, comment_id, reported_user_id, reporter_id, reason)

@@ -1,4 +1,6 @@
 import session from 'express-session';
+import mysqlSession from 'express-mysql-session';
+import { pool } from './db.js';
 import dotenv from 'dotenv';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,17 +14,20 @@ for (const p of [
   dotenv.config({ path: p });
 }
 
-/**
- * Shared session middleware. Used by the Express app and reused by the Socket.IO
- * server so that socket connections share the same authentication session.
- *
- * NOTE: The default MemoryStore is fine for development. For production, swap in
- * a durable store (connect-redis, connect-mysql, etc.) so sessions survive
- * restarts and work across multiple processes.
- */
+const secret = process.env.SESSION_SECRET;
+if (process.env.NODE_ENV === 'production' &&
+    (!secret || secret.trim().length < 32 || secret.startsWith('replace_with_'))) {
+  throw new Error('Configure a private SESSION_SECRET before production startup.');
+}
+
+const MySQLStore = mysqlSession(session);
+export const sessionStore = new MySQLStore({ endConnectionOnClose: false }, pool);
+await sessionStore.onReady();
+
 export const sessionMiddleware = session({
+  store: sessionStore,
   name: 'connect.sid',
-  secret: process.env.SESSION_SECRET || 'dev-only-secret-change-me',
+  secret: secret || 'dev-only-secret-change-me',
   resave: false,
   saveUninitialized: false,
   cookie: {

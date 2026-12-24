@@ -2,7 +2,6 @@ import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import { User } from '../models/user.js';
 import { StudentProfile } from '../models/studentProfile.js';
-import { FacultyProfile } from '../models/facultyProfile.js';
 import { Department } from '../models/department.js';
 import {
   validateEmail,
@@ -27,7 +26,10 @@ export async function register(req, res, next) {
     const email = (body.email || '').trim().toLowerCase();
     const full_name = cleanString(body.full_name, 150);
     const password = body.password;
-    const role = ['student', 'faculty'].includes(body.role) ? body.role : 'student';
+    if (body.role !== undefined && body.role !== 'student') {
+      return res.status(403).json({ error: 'Staff accounts require administrator approval.' });
+    }
+    const role = 'student';
 
     const errors = collectErrors({
       email: !validateEmail(email) ? 'A valid email is required.' : null,
@@ -46,7 +48,7 @@ export async function register(req, res, next) {
 
     const password_hash = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
-    // Admin accounts are only created via seed/admin; self-registration is student/faculty.
+    // Staff accounts are created through the administrator workflow.
     const userId = await User.create({ email, full_name, password_hash, role, status: 'active' });
 
     // Create the matching profile skeleton.
@@ -62,20 +64,12 @@ export async function register(req, res, next) {
         bio: cleanLongText(body.bio, 1000),
         avatar_url: cleanString(body.avatar_url, 255),
       });
-    } else if (role === 'faculty') {
-      const facultyId = cleanString(body.faculty_id, 50) || `F-${new Date().getFullYear()}-${String(userId).padStart(5, '0')}`;
-      await FacultyProfile.create({
-        user_id: userId,
-        faculty_id: facultyId,
-        department_id: body.department_id ? Number(body.department_id) : null,
-        designation: cleanString(body.designation, 100),
-        phone: cleanString(body.phone, 30),
-        bio: cleanLongText(body.bio, 1000),
-        avatar_url: cleanString(body.avatar_url, 255),
-      });
     }
 
     const user = await User.findById(userId);
+    await new Promise((resolve, reject) => {
+      req.session.regenerate(err => err ? reject(err) : resolve());
+    });
     req.session.user = { id: user.id, role: user.role, email: user.email };
     res.status(201).json({ message: 'Registration successful.', user: publicUserWithProfile(user) });
   } catch (err) {
@@ -104,6 +98,9 @@ export async function login(req, res, next) {
     }
 
     await User.updateLastLogin(user.id);
+    await new Promise((resolve, reject) => {
+      req.session.regenerate(err => err ? reject(err) : resolve());
+    });
     req.session.user = { id: user.id, role: user.role, email: user.email };
     res.json({ message: 'Login successful.', user: publicUserWithProfile(user) });
   } catch (err) {

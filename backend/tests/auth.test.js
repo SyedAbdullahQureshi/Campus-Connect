@@ -1,13 +1,22 @@
-import { test, describe, before } from 'node:test';
+import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { ensureTestDatabase, isDbAvailable, createTestAgent, loginAs, SEED } from './helpers.js';
+import { closeTestPool, ensureTestDatabase, isDbAvailable, createTestAgent, loginAs, SEED } from './helpers.js';
 
+after(closeTestPool);
 describe('Authentication & Authorization', () => {
   let ctx;
   before(async () => {
     const ok = await ensureTestDatabase();
     if (!ok) return;
     ctx = await createTestAgent();
+  });
+
+  test('only students can self-register', async (t) => {
+    if (!isDbAvailable()) return t.skip('MySQL not available');
+    for (const role of ['faculty', 'admin']) {
+      const result = await ctx.call('post', '/api/auth/register', { role });
+      assert.equal(result.status, 403);
+    }
   });
 
   test('database connectivity works', async (t) => {

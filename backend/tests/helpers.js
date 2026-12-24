@@ -13,13 +13,16 @@ for (const p of [
   dotenv.config({ path: p });
 }
 
-export const TEST_DB = process.env.TEST_DB_NAME || 'campus_connect_test';
+const prefix = process.env.TEST_DB_NAME || 'campus_connect_test';
+if (!/^[a-zA-Z0-9_]{1,40}_test$/.test(prefix)) throw new Error('Use a dedicated *_test database');
+export const TEST_DB = prefix + '_' + process.pid;
 
 // Point the app's DB pool at the test database BEFORE the app is imported.
 process.env.DB_NAME = TEST_DB;
 
 export const DB_BASE = {
   host: process.env.DB_HOST || 'localhost',
+    serverPublicKey: process.env.DB_PUBLIC_KEY ? fs.readFileSync(process.env.DB_PUBLIC_KEY, "utf8") : undefined,
   port: Number(process.env.DB_PORT || 3306),
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || '',
@@ -40,12 +43,13 @@ export async function ensureTestDatabase() {
     const schema = fs.readFileSync(schemaPath, 'utf8');
     const seed = fs.readFileSync(seedPath, 'utf8');
 
-    await conn.query(schema);
-    await conn.query(seed);
+    await conn.query(schema.replaceAll('campus_connect', TEST_DB));
+    await conn.query(seed.replaceAll('USE campus_connect;', 'USE ' + TEST_DB + ';'));
     await conn.end();
     dbAvailable = true;
     return true;
   } catch (err) {
+    if (process.env.REQUIRE_MYSQL) throw err;
     console.warn('[test] MySQL not available (' + err.message + '). Tests will be skipped.');
     return false;
   }
@@ -67,8 +71,8 @@ export async function createTestAgent() {
   // A helper that performs a request and injects the CSRF header.
   const call = (method, url, body) => new Promise((resolve, reject) => {
     const req = agent[method](url);
-    const cookie = agent.jar.getCookies ? agent.jar.getCookies() : [];
-    const csrf = cookie.find((c) => c.key === 'csrf_token');
+    const cookie = agent.jar.getCookies ? agent.jar.getCookies({domain: '127.0.0.1', path: '/'}) : [];
+    const csrf = cookie.find((c) => c.name === 'csrf_token');
     if (csrf && method !== 'get') req.set('X-CSRF-Token', csrf.value);
     if (body) req.send(body);
     req.end((err, res) => (err ? reject(err) : resolve(res)));
@@ -76,11 +80,12 @@ export async function createTestAgent() {
 
   // Returns the current CSRF token so tests can build raw multipart requests.
   const csrf = () => {
-    const cookie = agent.jar.getCookies ? agent.jar.getCookies() : [];
-    const c = cookie.find((x) => x.key === 'csrf_token');
+    const cookie = agent.jar.getCookies ? agent.jar.getCookies({domain: '127.0.0.1', path: '/'}) : [];
+    const c = cookie.find((x) => x.name === 'csrf_token');
     return c ? c.value : null;
   };
 
+  await call('get', '/api/auth/me');
   return { agent, app, call, csrf };
 }
 
@@ -98,4 +103,13 @@ export async function loginAs(agent, call, user) {
   const res = await call('post', '/api/auth/login', { email: user.email, password: user.password });
   if (!res.ok) throw new Error('Login failed for ' + user.email + ': ' + res.body.error);
   return res;
+}
+
+export async function closeTestPool() {
+  if (dbAvailable) {
+    const { pool } = await import('../config/db.js');
+    const { sessionStore } = await import('../config/session.js');
+    await sessionStore.close();
+    await pool.end();
+  }
 }

@@ -1,10 +1,25 @@
-# 🎓 Campus Connect — Complete Full-Stack University Platform
+# Campus Connect | University portal
 
 Campus Connect is a centralized, database-driven digital platform where **students**, **faculty members**, and **administrators** communicate, collaborate, share academic information, manage campus activities, and access university resources.
 
-It is a genuine full-stack application — not a static demo — with a properly connected **Express REST API**, a **normalized MySQL database**, **session-based authentication**, **role-based authorization**, and **real-time chat** via Socket.IO.
+## Architecture and verification
 
----
+The browser calls an Express API. Login and registration rotate the session ID.
+HTTP and Socket.IO share a MySQL-backed session store. Public signup creates
+students. Administrators provision staff accounts.
+
+Use Node 24 and MySQL 8.4. Install the locked dependencies with
+`npm ci --prefix backend`. Run `REQUIRE_MYSQL=1 npm test` against a disposable
+MySQL instance. This makes database setup failures fatal. Set `DB_PUBLIC_KEY`
+to a trusted MySQL public key file when required by the local driver. This
+authenticates the password exchange only. Use a private, encrypted connection
+for network deployments.
+
+Production mode requires a random SESSION_SECRET with at least 32 characters,
+HTTPS and a configured origin list for cross-origin access. The database user
+needs permission to initialize the sessions table. Keep sample accounts and
+seed data out of live environments. Review reset email delivery, backup
+restoration and upload scanning before accepting real student information.
 
 ## ✨ Main Features
 
@@ -130,7 +145,7 @@ Open **http://localhost:4000** in your browser.
 | Faculty | `faculty@campus.edu` | `Faculty123!` |
 | Student | `student@campus.edu` | `Student123!` |
 
-Or register a new student/faculty account from the **Sign Up** page.
+Or register a new student account from the **Sign Up** page.
 
 > **Password reset:** no mailer is configured in development. Calling *Request Reset* returns a reset token in the API response and prints it to the server console so the workflow can be exercised locally.
 
@@ -186,7 +201,7 @@ All API routes are prefixed with `/api`. Authentication uses a session cookie; s
 ### Auth
 | Method | Endpoint | Description |
 |---|---|---|
-| `POST` | `/api/auth/register` | Register a student/faculty account |
+| `POST` | `/api/auth/register` | Register a student account |
 | `POST` | `/api/auth/login` | Log in |
 | `POST` | `/api/auth/logout` | Log out |
 | `GET` | `/api/auth/me` | Current user |
@@ -284,12 +299,11 @@ Real-time events (Socket.IO): `chat:send` (client→server, with ack), `chat:mes
 
 Tests are written with Node's built-in test runner and `supertest`, and exercise registration, login/logout, role-based access, database connectivity, CRUD operations, messaging, event registration, file uploads, API validation, CSRF, and unauthorized access.
 
-The tests run against an isolated **test database** (`TEST_DB_NAME`, default `campus_connect_test`); the helper creates the schema and seeds it automatically.
+Each test worker appends its process ID to an isolated **test database prefix** (`TEST_DB_NAME`, default `campus_connect_test`); the helper creates the schema and seeds it automatically.
 
 ```bash
 # Ensure MySQL is running and your backend/.env credentials are valid.
-npm test
-#   → cd backend && npm test
+REQUIRE_MYSQL=1 npm test
 ```
 
 If MySQL is not reachable, the tests detect it and **skip gracefully** (rather than failing), so the suite is safe to run in any environment. To run against a real database, make sure MySQL is up and `backend/.env` points to it.

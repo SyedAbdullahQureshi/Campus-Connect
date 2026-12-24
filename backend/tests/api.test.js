@@ -1,7 +1,8 @@
-import { test, describe, before } from 'node:test';
+import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { ensureTestDatabase, isDbAvailable, createTestAgent, loginAs, SEED } from './helpers.js';
+import { closeTestPool, ensureTestDatabase, isDbAvailable, createTestAgent, loginAs, SEED } from './helpers.js';
 
+after(closeTestPool);
 describe('Core API — CRUD, community, events, uploads, messaging', () => {
   let env;
   before(async () => {
@@ -136,7 +137,8 @@ describe('Core API — CRUD, community, events, uploads, messaging', () => {
     // Student starts a conversation with the faculty user.
     await loginAs(env.student.agent, env.student.call, SEED.student);
     const facultyUser = await env.student.call('get', '/api/messages/users');
-    const faculty = facultyUser.body.users.find((u) => u.email === SEED.faculty.email);
+    const staff = await loginAs(env.faculty.agent, env.faculty.call, SEED.faculty);
+    const faculty = facultyUser.body.users.find((u) => u.id === staff.body.user.id);
     assert.ok(faculty, 'faculty user is chatable');
 
     const conv = await env.student.call('post', '/api/messages/conversations', { userId: faculty.id });

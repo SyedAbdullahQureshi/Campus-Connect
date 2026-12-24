@@ -28,6 +28,7 @@ async function main() {
   // Connect without selecting a database so we can CREATE DATABASE.
   const conn = await mysql.createConnection({
     host: process.env.DB_HOST || 'localhost',
+    serverPublicKey: process.env.DB_PUBLIC_KEY ? fs.readFileSync(process.env.DB_PUBLIC_KEY, "utf8") : undefined,
     port: Number(process.env.DB_PORT || 3306),
     user: process.env.DB_USER || 'root',
     password: process.env.DB_PASSWORD || '',
